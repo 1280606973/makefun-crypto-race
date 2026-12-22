@@ -1,0 +1,1 @@
+{"description":"Conservative trend-following crypto paper-trading bot for predicted.gg","engines":{"node":">=22"},"name":"harbor-trend-crypto","private":true,"scripts":{"backtest":"node backtest.mjs","bind":"node bind.mjs","bot":"node bot.mjs"},"type":"module","version":"1.0.0"}
