@@ -20,8 +20,9 @@ more than it rewards raw return, so the bot is built to survive first:
 - **Volatility targeting** — realised 15-minute volatility scales each
   position down when the market gets jumpy.
 - **RSI guard** — no fresh longs into an overbought tape (RSI ≥ 72),
-  no fresh shorts into an oversold tape (RSI ≤ 28).
-- **Sizing** — at most ~6% of equity long or ~5% short per symbol,
+  oversold tape is not bought either (RSI ≤ 28).
+- **Sizing** — at most ~6% of equity long per symbol (spot is cash-only, so a
+downtrend means holding cash rather than shorting),
   targets quantised to 1% steps, executed in slices of at most 2% of
   equity per hourly tick with a $1,000 minimum ticket to avoid fee churn.
 - **Risk exits** — a position down 2.2% from average cost is flattened;

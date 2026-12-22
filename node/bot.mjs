@@ -9,7 +9,7 @@
 //         size down when the market gets jumpy (volatility targeting)
 //       - RSI(14) guard: no fresh longs into an overbought tape, no fresh
 //         shorts into an oversold tape
-//   * Sizing: at most ~6% of equity long or ~5% short per symbol, so total
+//   * Sizing: at most ~6% of equity long per symbol (spot is cash-only, no shorts), so total
 //     gross exposure stays near or below a quarter of equity. No leverage.
 //   * Execution: move toward the target in slices of at most 2% of equity
 //     per symbol per tick (hourly), minimum ticket $1,000. Slicing keeps
@@ -136,9 +136,10 @@ export function targetFraction(closes) {
     const strength = Math.min(1, 0.45 + Math.abs(trend) * 90);
     return { target: quantise(0.06 * volScale * strength), why: 'uptrend', ...detail };
   }
-  if (shortSetup && r > 28) {
-    const strength = Math.min(1, 0.45 + Math.abs(trend) * 90);
-    return { target: quantise(-0.05 * volScale * strength), why: 'downtrend', ...detail };
+  if (shortSetup) {
+    // Spot is cash-only on predicted.gg: a downtrend means hold cash,
+    // not a short. Verified live: sells beyond holdings are refused.
+    return { target: 0, why: 'downtrend (cash)', ...detail };
   }
   return { target: 0, why: 'no clean trend', ...detail };
 }
@@ -174,7 +175,15 @@ async function tick(state, statePath, commit8, dryRun) {
       note.order = order;
       return;
     }
-    const accepted = await api('/v1/orders', { method: 'POST', body: JSON.stringify(order) });
+    let accepted;
+    try {
+      accepted = await api('/v1/orders', { method: 'POST', body: JSON.stringify(order) });
+    } catch (err) {
+      note.action = 'refused';
+      note.clientOrderId = clientOrderId;
+      note.error = err.message.slice(0, 200);
+      return;
+    }
     note.action = order.side;
     note.clientOrderId = clientOrderId;
     note.orderId = accepted.receipt?.order_id || accepted.order?.id || '';
@@ -240,8 +249,8 @@ async function tick(state, statePath, commit8, dryRun) {
     for (const { symbol, price, sig } of ranked) {
       const pos = positions.get(symbol);
       const currentValue = (pos ? Number(pos.qty) : 0) * price;
-      const direction = (sig.mom12h || 0) >= 0 ? 1 : -1;
-      if (Math.abs(currentValue + direction * 1200) > 0.03 * equity) continue;
+      const direction = 1; // long-only venue: floor ticket is always a buy
+      if (currentValue + 1200 > 0.03 * equity) continue;
       const note = { symbol, price, why: 'activity floor (12h momentum)', mom12h: Number((sig.mom12h || 0).toFixed(5)), delta: direction * 1200 };
       await sendOrder(symbol, price, direction * 1200, note);
       log.actions.push(note);
